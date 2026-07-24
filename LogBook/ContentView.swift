@@ -35,11 +35,16 @@ struct ContentView: View {
             Spacer()
 
             HStack(spacing: 6) {
-                Image(systemName: "cloud")
+                Image(systemName: store.syncBackend.symbol)
                     .foregroundStyle(.secondary)
-                Text("Supabase")
+                Text(store.syncBackend == .none ? "Local only" : store.syncBackend.label)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if store.pendingCount > 0 {
+                    Text("· \(store.pendingCount)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(.horizontal)
             .padding(.bottom, 12)

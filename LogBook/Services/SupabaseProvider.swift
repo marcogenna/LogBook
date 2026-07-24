@@ -6,7 +6,8 @@ import Foundation
 
 actor SupabaseProvider: SyncProvider {
 
-    private static let table = "flights"
+    private static let flightsTable  = "flights"
+    private static let aircraftTable = "aircraft"
 
     // Credentials read at call time (never cached)
     private var projectURL: String { UserDefaults.standard.string(forKey: "supabaseURL") ?? "" }
@@ -16,12 +17,48 @@ actor SupabaseProvider: SyncProvider {
         !projectURL.isEmpty && !anonKey.isEmpty
     }
 
-    // MARK: - Fetch
+    // MARK: - Flights
 
-    func fetchAll() async throws -> [Flight] {
+    func fetchFlights() async throws -> [Flight] {
+        try await fetch(from: Self.flightsTable, order: "date.desc")
+    }
+
+    func save(_ flight: Flight) async throws -> Flight {
+        try await upsert(flight, into: Self.flightsTable)
+    }
+
+    func save(flights: [Flight]) async throws {
+        try await upsertMany(flights, into: Self.flightsTable)
+    }
+
+    func delete(flightID: UUID) async throws {
+        try await delete(id: flightID, from: Self.flightsTable)
+    }
+
+    // MARK: - Aircraft
+
+    func fetchAircraft() async throws -> [Aircraft] {
+        try await fetch(from: Self.aircraftTable, order: "registration.asc")
+    }
+
+    func save(_ aircraft: Aircraft) async throws -> Aircraft {
+        try await upsert(aircraft, into: Self.aircraftTable)
+    }
+
+    func save(aircraft: [Aircraft]) async throws {
+        try await upsertMany(aircraft, into: Self.aircraftTable)
+    }
+
+    func delete(aircraftID: UUID) async throws {
+        try await delete(id: aircraftID, from: Self.aircraftTable)
+    }
+
+    // MARK: - Generic REST helpers
+
+    private func fetch<T: Decodable>(from table: String, order: String) async throws -> [T] {
         guard isConfigured else { throw SyncError.notConfigured }
-        var components = URLComponents(string: "\(projectURL)/rest/v1/\(Self.table)")!
-        components.queryItems = [URLQueryItem(name: "order", value: "date.desc")]
+        var components = URLComponents(string: "\(projectURL)/rest/v1/\(table)")!
+        components.queryItems = [URLQueryItem(name: "order", value: order)]
 
         var req = URLRequest(url: components.url!)
         addHeaders(to: &req)
@@ -31,17 +68,15 @@ actor SupabaseProvider: SyncProvider {
         try checkHTTP(response, data)
 
         do {
-            return try JSONDecoder.supabase.decode([Flight].self, from: data)
+            return try JSONDecoder.supabase.decode([T].self, from: data)
         } catch {
             throw SyncError.decodingFailed(error)
         }
     }
 
-    // MARK: - Save (upsert)
-
-    func save(_ flight: Flight) async throws -> Flight {
+    private func upsert<T: Codable>(_ value: T, into table: String) async throws -> T {
         guard isConfigured else { throw SyncError.notConfigured }
-        let url = URL(string: "\(projectURL)/rest/v1/\(Self.table)")!
+        let url = URL(string: "\(projectURL)/rest/v1/\(table)")!
 
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -50,29 +85,44 @@ actor SupabaseProvider: SyncProvider {
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         // Upsert: if id already exists, update
         req.setValue("resolution=merge-duplicates", forHTTPHeaderField: "Prefer")
-        req.httpBody = try JSONEncoder.supabase.encode(flight)
+        req.httpBody = try JSONEncoder.supabase.encode(value)
 
         let (data, response) = try await URLSession.shared.data(for: req)
         try checkHTTP(response, data)
 
         // Supabase returns an array even for single insert
         do {
-            let flights = try JSONDecoder.supabase.decode([Flight].self, from: data)
-            return flights.first ?? flight
+            let items = try JSONDecoder.supabase.decode([T].self, from: data)
+            return items.first ?? value
         } catch {
-            // Alcuni setup restituiscono oggetto singolo
-            if let single = try? JSONDecoder.supabase.decode(Flight.self, from: data) {
+            // Some setups return a single object
+            if let single = try? JSONDecoder.supabase.decode(T.self, from: data) {
                 return single
             }
-            return flight
+            return value
         }
     }
 
-    // MARK: - Delete
-
-    func delete(id: UUID) async throws {
+    private func upsertMany<T: Encodable>(_ values: [T], into table: String) async throws {
         guard isConfigured else { throw SyncError.notConfigured }
-        var components = URLComponents(string: "\(projectURL)/rest/v1/\(Self.table)")!
+        guard !values.isEmpty else { return }
+        let url = URL(string: "\(projectURL)/rest/v1/\(table)")!
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        addHeaders(to: &req)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // Do not return the inserted rows (faster), and upsert on conflict.
+        req.setValue("resolution=merge-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
+        req.httpBody = try JSONEncoder.supabase.encode(values)
+
+        let (data, response) = try await URLSession.shared.data(for: req)
+        try checkHTTP(response, data)
+    }
+
+    private func delete(id: UUID, from table: String) async throws {
+        guard isConfigured else { throw SyncError.notConfigured }
+        var components = URLComponents(string: "\(projectURL)/rest/v1/\(table)")!
         components.queryItems = [URLQueryItem(name: "id", value: "eq.\(id.uuidString)")]
 
         var req = URLRequest(url: components.url!)
@@ -82,8 +132,6 @@ actor SupabaseProvider: SyncProvider {
         let (data, response) = try await URLSession.shared.data(for: req)
         try checkHTTP(response, data)
     }
-
-    // MARK: - Helpers
 
     private func addHeaders(to req: inout URLRequest) {
         req.setValue(anonKey, forHTTPHeaderField: "apikey")

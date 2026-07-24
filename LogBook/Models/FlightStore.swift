@@ -13,11 +13,12 @@ final class FlightStore: ObservableObject {
     @Published var errorMessage: String?
     @Published var lastSyncDate: Date? = nil
     @Published var pendingCount: Int = 0
+    @Published var syncBackend: SyncBackend
 
     // MARK: - Private
 
     private let local = LocalStore.shared
-    private let remote = SupabaseProvider()
+    private var remote: SyncProvider
     private var monitor: NWPathMonitor?
     private var isOnline = false
 
@@ -26,9 +27,57 @@ final class FlightStore: ObservableObject {
     init() {
         flights = local.loadAll().sorted { $0.date > $1.date }
         aircraft = local.loadAircraft().sorted { $0.registration < $1.registration }
+
+        // Resolve the selected backend, migrating existing Supabase users once.
+        var backend = SyncBackend.current
+        if UserDefaults.standard.string(forKey: SyncBackend.storageKey) == nil {
+            let hasSupabase = !(UserDefaults.standard.string(forKey: "supabaseURL") ?? "").isEmpty
+            backend = hasSupabase ? .supabase : .none
+            UserDefaults.standard.set(backend.rawValue, forKey: SyncBackend.storageKey)
+        }
+        syncBackend = backend
+        remote = Self.makeProvider(backend)
+
+        pendingCount = local.loadPendingIDs().count + local.loadPendingAircraftIDs().count
+
+        // Instance methods may run only after every stored property is set.
         migrateAircraftIfNeeded()
-        pendingCount = local.loadPendingIDs().count
         startNetworkMonitor()
+    }
+
+    // MARK: - Backend selection
+
+    private static func makeProvider(_ backend: SyncBackend) -> SyncProvider {
+        switch backend {
+        case .none:     return DisabledProvider()
+        case .iCloud:   return CloudKitProvider()
+        case .supabase: return SupabaseProvider()
+        }
+    }
+
+    /// Switch the active cloud backend, then push local data and pull remote data.
+    /// All local records are queued so a freshly selected (possibly empty) backend
+    /// receives the full logbook, not just changes made after the switch.
+    func reconfigureBackend(_ backend: SyncBackend) {
+        UserDefaults.standard.set(backend.rawValue, forKey: SyncBackend.storageKey)
+        syncBackend = backend
+        remote = Self.makeProvider(backend)
+        errorMessage = nil
+
+        if backend != .none {
+            for flight in flights { local.markPending(flight.id) }
+            for ac in aircraft { local.markAircraftPending(ac.id) }
+            pendingCount = totalPending()
+        }
+
+        Task {
+            await syncPending()
+            await fetchFlights()
+        }
+    }
+
+    private func totalPending() -> Int {
+        local.loadPendingIDs().count + local.loadPendingAircraftIDs().count
     }
 
     /// Normalize aircraft with legacy data (e.g. icaoCode="Airbus A320" → icao="A320", manufacturer="Airbus")
@@ -43,6 +92,7 @@ final class FlightStore: ObservableObject {
                 if aircraft[i].manufacturer.isEmpty { aircraft[i].manufacturer = parsed.manufacturer }
                 if aircraft[i].model.isEmpty { aircraft[i].model = parsed.model }
                 if aircraft[i].variant.isEmpty { aircraft[i].variant = parsed.variant }
+                local.markAircraftPending(aircraft[i].id)
                 changed = true
             }
         }
@@ -66,7 +116,7 @@ final class FlightStore: ObservableObject {
 
         local.saveAll(flights)
         local.markPending(updated.id)
-        pendingCount = local.loadPendingIDs().count
+        pendingCount = totalPending()
 
         if isOnline { Task { await syncPending() } }
     }
@@ -76,14 +126,14 @@ final class FlightStore: ObservableObject {
         local.saveAll(flights)
 
         if isOnline {
-            do { try await remote.delete(id: flight.id) } catch {
+            do { try await remote.delete(flightID: flight.id) } catch {
                 errorMessage = error.localizedDescription
             }
         }
         // If offline, flight is already removed locally.
-        // On next sync Supabase won't find it as "pending" to push.
+        // On next sync the backend won't find it as "pending" to push.
         local.markSynced(flight.id)
-        pendingCount = local.loadPendingIDs().count
+        pendingCount = totalPending()
     }
 
     // MARK: - Fetch (pull from Supabase + merge with local)
@@ -98,36 +148,55 @@ final class FlightStore: ObservableObject {
         errorMessage = nil
 
         do {
-            let remote = try await remote.fetchAll()
-            mergeRemote(remote)
+            let remoteFlights = try await remote.fetchFlights()
+            mergeRemoteFlights(remoteFlights)
+            let remoteAircraft = try await remote.fetchAircraft()
+            mergeRemoteAircraft(remoteAircraft)
             lastSyncDate = Date()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    // MARK: - Sync pending → Supabase
+    // MARK: - Sync now (push pending, then pull remote)
+
+    func syncNow() async {
+        await syncPending()
+        await fetchFlights()
+    }
+
+    // MARK: - Sync pending → active backend
 
     func syncPending() async {
-        let pendingIDs = local.loadPendingIDs()
-        guard !pendingIDs.isEmpty else { return }
         guard await remote.isConfigured else { return }
+        let pendingFlightIDs = local.loadPendingIDs()
+        let pendingAircraftIDs = local.loadPendingAircraftIDs()
+        guard !pendingFlightIDs.isEmpty || !pendingAircraftIDs.isEmpty else { return }
 
         isSyncing = true
         defer { isSyncing = false }
+        errorMessage = nil
 
-        let toSync = flights.filter { pendingIDs.contains($0.id) }
-        for flight in toSync {
-            do {
-                _ = try await remote.save(flight)
-                local.markSynced(flight.id)
-            } catch {
-                // Leave in pending, will retry on next sync
+        let pendingFlights = flights.filter { pendingFlightIDs.contains($0.id) }
+        let pendingAircraft = aircraft.filter { pendingAircraftIDs.contains($0.id) }
+
+        do {
+            // Upload in chunks so progress is visible and each batch is one round-trip.
+            for chunk in pendingFlights.chunked(into: 300) {
+                try await remote.save(flights: chunk)
+                for f in chunk { local.markSynced(f.id) }
+                pendingCount = totalPending()
             }
+            for chunk in pendingAircraft.chunked(into: 300) {
+                try await remote.save(aircraft: chunk)
+                for a in chunk { local.markAircraftSynced(a.id) }
+                pendingCount = totalPending()
+            }
+            if totalPending() == 0 { lastSyncDate = Date() }
+        } catch {
+            // Records left in pending are retried on the next sync.
+            errorMessage = error.localizedDescription
         }
-
-        pendingCount = local.loadPendingIDs().count
-        if pendingCount == 0 { lastSyncDate = Date() }
     }
 
     // MARK: - Import (from SQLite or other source)
@@ -140,7 +209,7 @@ final class FlightStore: ObservableObject {
         }
         flights = merged.values.sorted { $0.date > $1.date }
         local.saveAll(flights)
-        pendingCount = local.loadPendingIDs().count
+        pendingCount = totalPending()
         if isOnline { Task { await syncPending() } }
     }
 
@@ -157,11 +226,25 @@ final class FlightStore: ObservableObject {
         }
         aircraft.sort { $0.registration < $1.registration }
         local.saveAircraft(aircraft)
+        local.markAircraftPending(updated.id)
+        pendingCount = totalPending()
+
+        if isOnline { Task { await syncPending() } }
     }
 
     func deleteAircraft(_ ac: Aircraft) {
         aircraft.removeAll { $0.id == ac.id }
         local.saveAircraft(aircraft)
+
+        if isOnline {
+            Task {
+                do { try await remote.delete(aircraftID: ac.id) } catch {
+                    errorMessage = error.localizedDescription
+                }
+            }
+        }
+        local.markAircraftSynced(ac.id)
+        pendingCount = totalPending()
     }
 
     /// Extracts unique aircraft from imported flights and adds them to the list.
@@ -203,11 +286,14 @@ final class FlightStore: ObservableObject {
                 isMultiPilot:   maxTime > 0 && totalMP == maxTime
             )
             aircraft.append(ac)
+            local.markAircraftPending(ac.id)
             added += 1
         }
 
         aircraft.sort { $0.registration < $1.registration }
         local.saveAircraft(aircraft)
+        pendingCount = totalPending()
+        if isOnline { Task { await syncPending() } }
         return added
     }
 
@@ -339,7 +425,7 @@ final class FlightStore: ObservableObject {
 
     // MARK: - Private helpers
 
-    private func mergeRemote(_ remoteFlights: [Flight]) {
+    private func mergeRemoteFlights(_ remoteFlights: [Flight]) {
         var merged = Dictionary(uniqueKeysWithValues: flights.map { ($0.id, $0) })
         for rf in remoteFlights {
             if let local = merged[rf.id] {
@@ -351,6 +437,20 @@ final class FlightStore: ObservableObject {
         }
         flights = merged.values.sorted { $0.date > $1.date }
         local.saveAll(flights)
+    }
+
+    private func mergeRemoteAircraft(_ remoteAircraft: [Aircraft]) {
+        var merged = Dictionary(uniqueKeysWithValues: aircraft.map { ($0.id, $0) })
+        for ra in remoteAircraft {
+            if let local = merged[ra.id] {
+                // Most recent updatedAt wins
+                if ra.updatedAt > local.updatedAt { merged[ra.id] = ra }
+            } else {
+                merged[ra.id] = ra
+            }
+        }
+        aircraft = merged.values.sorted { $0.registration < $1.registration }
+        local.saveAircraft(aircraft)
     }
 
     private func startNetworkMonitor() {
@@ -403,5 +503,16 @@ struct FlightTotals {
         fstdTime          = flights.reduce(0) { $0 + $1.fstdTime }
         dayLandings       = flights.reduce(0) { $0 + $1.dayLandings }
         nightLandings     = flights.reduce(0) { $0 + $1.nightLandings }
+    }
+}
+
+// MARK: - Array chunking
+
+extension Array {
+    func chunked(into size: Int) -> [[Element]] {
+        guard size > 0 else { return [self] }
+        return stride(from: 0, to: count, by: size).map {
+            Array(self[$0 ..< Swift.min($0 + size, count)])
+        }
     }
 }

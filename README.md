@@ -11,7 +11,7 @@
 - **Statistics Dashboard** — Total hours, landings, time breakdowns by category, monthly charts, per-aircraft summaries
 - **Import** — Import flights from PilotLog (.db/.json), LogTen Pro, and any SQLite database
 - **Offline-First** — All data stored locally as JSON; works without internet
-- **Supabase Sync** — Optional cloud sync via Supabase with offline-first merge strategy (most recent wins)
+- **Cloud Sync (iCloud or Supabase)** — Optional cloud sync with a selectable backend: zero-config **iCloud/CloudKit** (private database, custom zone) or **Supabase**. Offline-first, batched upload, merge strategy (most recent wins). Flights *and* aircraft are synced.
 - **Search & Sort** — Full-text search across all flight fields, sortable table columns
 
 ## Architecture
@@ -83,7 +83,7 @@ These are features we'd love help with. Pick one and submit a PR!
 
 - [ ] **CSV/PDF Export** — Export logbook to CSV and EASA-format PDF for authority submissions
 - [ ] **EASA Logbook PDF** — Generate a printable logbook matching the official EASA format
-- [ ] **iCloud Sync** — Replace or complement Supabase with CloudKit for zero-config sync
+- [x] **iCloud Sync** — Zero-config CloudKit sync (private database, custom zone), selectable alongside Supabase in Settings
 - [ ] **Unit Tests** — Add XCTest coverage for FlightStore, parsing logic, and merge strategy
 - [ ] **String Catalogs** — Migrate hardcoded strings to Xcode String Catalogs for proper i18n
 
@@ -106,6 +106,19 @@ These are features we'd love help with. Pick one and submit a PR!
 - [ ] **Currency Tracking** — Alert when recency requirements are approaching expiry
 - [ ] **License & Rating Tracker** — Track licenses, ratings, and their expiry dates
 - [ ] **Flight Map** — Visualize routes on a map using airport coordinates
+
+### Planned (backlog)
+
+Feature ideas captured for future implementation:
+
+- [ ] **Import flight from FMS photo** — OCR a photo of the FMS/legs page to auto-fill a flight
+- [ ] **Airport category (A/B/C)** — Classify airports by difficulty/qualification (e.g. Mykonos = CAT C) and track it per flight
+- [ ] **Duty units calculation** — In addition to flight hours, compute units: 1 flight hour = 1 unit, 1 landing = 1 unit
+- [ ] **Flight number lookup** — Look up a flight by its number via Flightradar24 or a similar service to auto-fill route/times
+- [ ] **Flightradar subscription support** — Use a Flightradar24 subscription/API for richer flight data
+- [ ] **CSV import for airlines** — Import from the CSV export formats of various airlines
+- [ ] **Airline configuration** — Configure the operator/airline (defaults, formats, callsign)
+- [ ] **Pilot role configuration** — Configure pilot role per flight: Captain (CPT), First Officer (F/O), Solo, Dual, Instructor
 
 ## Contributing
 

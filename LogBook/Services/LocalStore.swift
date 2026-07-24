@@ -9,8 +9,9 @@ final class LocalStore {
     static let shared = LocalStore()
 
     private let fileURL: URL
-    private let pendingURL: URL  // IDs of flights not yet synced
+    private let pendingURL: URL          // IDs of flights not yet synced
     private let aircraftURL: URL
+    private let pendingAircraftURL: URL  // IDs of aircraft not yet synced
 
     private init() {
         let support = FileManager.default.urls(
@@ -21,9 +22,10 @@ final class LocalStore {
             at: support, withIntermediateDirectories: true
         )
 
-        fileURL     = support.appendingPathComponent("flights.json")
-        pendingURL  = support.appendingPathComponent("pending_sync.json")
-        aircraftURL = support.appendingPathComponent("aircraft.json")
+        fileURL            = support.appendingPathComponent("flights.json")
+        pendingURL         = support.appendingPathComponent("pending_sync.json")
+        aircraftURL        = support.appendingPathComponent("aircraft.json")
+        pendingAircraftURL = support.appendingPathComponent("pending_aircraft_sync.json")
     }
 
     // MARK: - Flights
@@ -79,5 +81,32 @@ final class LocalStore {
     func saveAircraft(_ list: [Aircraft]) {
         guard let data = try? JSONEncoder.supabase.encode(list) else { return }
         try? data.write(to: aircraftURL, options: .atomic)
+    }
+
+    // MARK: - Pending Aircraft Sync
+
+    /// IDs of aircraft modified locally but not yet confirmed by the backend
+    func loadPendingAircraftIDs() -> Set<UUID> {
+        guard let data = try? Data(contentsOf: pendingAircraftURL),
+              let ids = try? JSONDecoder().decode([UUID].self, from: data)
+        else { return [] }
+        return Set(ids)
+    }
+
+    func savePendingAircraftIDs(_ ids: Set<UUID>) {
+        guard let data = try? JSONEncoder().encode(Array(ids)) else { return }
+        try? data.write(to: pendingAircraftURL, options: .atomic)
+    }
+
+    func markAircraftPending(_ id: UUID) {
+        var ids = loadPendingAircraftIDs()
+        ids.insert(id)
+        savePendingAircraftIDs(ids)
+    }
+
+    func markAircraftSynced(_ id: UUID) {
+        var ids = loadPendingAircraftIDs()
+        ids.remove(id)
+        savePendingAircraftIDs(ids)
     }
 }

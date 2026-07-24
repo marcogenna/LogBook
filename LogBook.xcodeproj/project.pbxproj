@@ -18,6 +18,7 @@
 		A1000021 /* Assets.xcassets in Resources */       = {isa = PBXBuildFile; fileRef = A1000020; };
 		A2000011 /* SyncProvider.swift in Sources */      = {isa = PBXBuildFile; fileRef = A2000010; };
 		A2000013 /* SupabaseProvider.swift in Sources */  = {isa = PBXBuildFile; fileRef = A2000012; };
+		A2000031 /* CloudKitProvider.swift in Sources */  = {isa = PBXBuildFile; fileRef = A2000030; };
 		A2000015 /* KeychainHelper.swift in Sources */    = {isa = PBXBuildFile; fileRef = A2000014; };
 		A2000017 /* LocalStore.swift in Sources */        = {isa = PBXBuildFile; fileRef = A2000016; };
 		A2000019 /* SQLiteImporter.swift in Sources */    = {isa = PBXBuildFile; fileRef = A2000018; };
@@ -47,6 +48,7 @@
 		A100002A /* ImportView.swift */        = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportView.swift; sourceTree = "<group>"; };
 		A2000010 /* SyncProvider.swift */      = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncProvider.swift; sourceTree = "<group>"; };
 		A2000012 /* SupabaseProvider.swift */  = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseProvider.swift; sourceTree = "<group>"; };
+		A2000030 /* CloudKitProvider.swift */  = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudKitProvider.swift; sourceTree = "<group>"; };
 		A2000014 /* KeychainHelper.swift */    = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
 		A2000016 /* LocalStore.swift */        = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStore.swift; sourceTree = "<group>"; };
 		A2000018 /* SQLiteImporter.swift */    = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteImporter.swift; sourceTree = "<group>"; };
@@ -141,6 +143,7 @@
 			children = (
 				A2000010 /* SyncProvider.swift */,
 				A2000012 /* SupabaseProvider.swift */,
+				A2000030 /* CloudKitProvider.swift */,
 				A2000014 /* KeychainHelper.swift */,
 				A2000016 /* LocalStore.swift */,
 				A2000018 /* SQLiteImporter.swift */,
@@ -231,6 +234,7 @@
 				A100002B /* ImportView.swift */,
 				A2000011 /* SyncProvider.swift */,
 				A2000013 /* SupabaseProvider.swift */,
+				A2000031 /* CloudKitProvider.swift */,
 				A2000015 /* KeychainHelper.swift */,
 				A2000017 /* LocalStore.swift */,
 				A2000019 /* SQLiteImporter.swift */,
@@ -289,7 +293,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = F226GXFJWB;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableDescription = "Logbook per piloti ATPL";
@@ -312,7 +316,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = F226GXFJWB;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableDescription = "Logbook per piloti ATPL";

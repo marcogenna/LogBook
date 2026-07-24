@@ -29,7 +29,56 @@ struct SettingsView: View {
                 FieldRow(label: "Default PIC", placeholder: "PIC name", text: $defaultPICName)
             }
 
+            // MARK: Synchronization
+            Section {
+                Picker("Backend", selection: backendBinding) {
+                    ForEach(SyncBackend.allCases) { backend in
+                        Label(backend.label, systemImage: backend.symbol).tag(backend)
+                    }
+                }
+            } header: {
+                Text("Synchronization")
+            } footer: {
+                Text(backendFooter)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            // MARK: iCloud
+            if store.syncBackend == .iCloud {
+                Section("iCloud") {
+                    Button {
+                        Task { await store.syncNow() }
+                    } label: {
+                        Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(store.isLoading || store.isSyncing)
+
+                    if let last = store.lastSyncDate {
+                        HStack {
+                            Text("Last sync")
+                            Spacer()
+                            Text(last.formatted(date: .abbreviated, time: .shortened))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if store.pendingCount > 0 {
+                        HStack {
+                            Text("Pending changes")
+                            Spacer()
+                            Text("\(store.pendingCount)").foregroundStyle(.secondary)
+                        }
+                    }
+                    if let err = store.errorMessage {
+                        Label(err, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .font(.caption)
+                    }
+                }
+            }
+
             // MARK: Supabase
+            if store.syncBackend == .supabase {
             Section {
                 FieldRow(label: "Project URL", placeholder: "https://xxxx.supabase.co", text: $urlInput)
 
@@ -110,6 +159,7 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
+            } // end Supabase
 
             // MARK: Info
             Section("Info") {
@@ -132,6 +182,24 @@ struct SettingsView: View {
     }
 
     // MARK: - Helpers
+
+    private var backendBinding: Binding<SyncBackend> {
+        Binding(
+            get: { store.syncBackend },
+            set: { store.reconfigureBackend($0) }
+        )
+    }
+
+    private var backendFooter: String {
+        switch store.syncBackend {
+        case .none:
+            return "Data stays on this Mac only. No cloud sync."
+        case .iCloud:
+            return "Syncs flights and aircraft to your private iCloud database. No setup required — just be signed in to iCloud on this Mac."
+        case .supabase:
+            return "Sync via your own Supabase project, configured below."
+        }
+    }
 
     private var storedURL: String {
         UserDefaults.standard.string(forKey: "supabaseURL") ?? ""
@@ -178,7 +246,7 @@ struct SettingsView: View {
         testResult = nil
         defer { isTesting = false }
         do {
-            let flights = try await SupabaseProvider().fetchAll()
+            let flights = try await SupabaseProvider().fetchFlights()
             testResult = .success(flights.count)
         } catch {
             testResult = .failure(error.localizedDescription)
