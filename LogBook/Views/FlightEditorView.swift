@@ -8,7 +8,7 @@ struct FlightEditorView: View {
     @State private var draft: Flight
     @State private var regSuggestions: [Aircraft] = []
     @State private var showSuggestions = false
-    @State private var appliedTemplateName: String?
+    @State private var applyIFRDefault = false
     private let onSave: (Flight) -> Void
     private let isNew: Bool
 
@@ -21,26 +21,6 @@ struct FlightEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-
-                // MARK: 0 – Template
-                if !store.templates.isEmpty {
-                    Section("Template") {
-                        Menu {
-                            ForEach(store.templates) { t in
-                                Button {
-                                    applyTemplate(t)
-                                } label: {
-                                    Text(t.menuLabel)
-                                }
-                            }
-                        } label: {
-                            Label(
-                                appliedTemplateName ?? "Apply a template",
-                                systemImage: "square.on.square"
-                            )
-                        }
-                    }
-                }
 
                 // MARK: 1 – Date & Route
                 Section("Date & Route") {
@@ -208,12 +188,21 @@ struct FlightEditorView: View {
             }
             .formStyle(.grouped)
             .onAppear {
-                if isNew && draft.picName.isEmpty {
+                guard isNew else { return }
+                if draft.picName.isEmpty {
                     draft.picName = store.pilotProfile.defaultPICName
+                }
+                // Apply the configured default template (Settings → Flight Templates).
+                if let t = store.defaultTemplate {
+                    draft.apply(t)
+                    applyIFRDefault = t.defaultIFR
                 }
             }
             .onChange(of: draft.totalFlightTime) { _, _ in
                 if draft.crewRole != nil { draft.applyRoleToFunctionTime() }
+                if applyIFRDefault && draft.ifrTime == 0 && draft.totalFlightTime > 0 {
+                    draft.ifrTime = draft.totalFlightTime
+                }
             }
             .navigationTitle(isNew ? "New Flight" : "Edit Flight")
             .toolbar {
@@ -234,17 +223,6 @@ struct FlightEditorView: View {
 
     private var isValid: Bool {
         !draft.aircraftType.isEmpty && draft.totalFlightTime > 0
-    }
-
-    // MARK: - Templates
-
-    private func applyTemplate(_ t: FlightTemplate) {
-        draft.apply(t)
-        draft.applyRoleToFunctionTime()
-        if t.defaultIFR && draft.ifrTime == 0 && draft.totalFlightTime > 0 {
-            draft.ifrTime = draft.totalFlightTime
-        }
-        appliedTemplateName = t.name.isEmpty ? t.crewRole.short : t.name
     }
 
     // MARK: - Aircraft autocomplete

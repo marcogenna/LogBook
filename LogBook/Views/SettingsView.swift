@@ -49,8 +49,14 @@ struct SettingsView: View {
 
             // MARK: Flight Templates
             Section {
-                LabeledContent("Templates") {
-                    Text("\(store.templates.count)").foregroundStyle(.secondary)
+                Picker("Default for new flights", selection: Binding(
+                    get: { store.defaultTemplateID },
+                    set: { store.setDefaultTemplate($0) }
+                )) {
+                    Text("None").tag(UUID?.none)
+                    ForEach(store.templates) { t in
+                        Text(t.name.isEmpty ? t.menuLabel : t.name).tag(UUID?.some(t.id))
+                    }
                 }
                 Button {
                     showTemplateManager = true
@@ -60,7 +66,7 @@ struct SettingsView: View {
             } header: {
                 Text("Flight Templates")
             } footer: {
-                Text("Pre-selected options (category, crew role, aircraft) applied to a new flight from the editor.")
+                Text("The default template's category and crew role are pre-filled automatically on every new flight.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

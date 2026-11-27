@@ -16,6 +16,7 @@ final class FlightStore: ObservableObject {
     @Published var syncBackend: SyncBackend
     @Published var pilotProfile: PilotProfile
     @Published var templates: [FlightTemplate]
+    @Published var defaultTemplateID: UUID?
 
     // MARK: - Private
 
@@ -63,6 +64,7 @@ final class FlightStore: ObservableObject {
             templates = FlightTemplate.defaults
             local.saveTemplates(templates)
         }
+        defaultTemplateID = UserDefaults.standard.string(forKey: "defaultTemplateID").flatMap(UUID.init)
 
         pendingCount = local.loadPendingIDs().count + local.loadPendingAircraftIDs().count
 
@@ -120,6 +122,25 @@ final class FlightStore: ObservableObject {
     func saveTemplates(_ list: [FlightTemplate]) {
         templates = list
         local.saveTemplates(list)
+        // Clear the default if it was deleted.
+        if let id = defaultTemplateID, !list.contains(where: { $0.id == id }) {
+            setDefaultTemplate(nil)
+        }
+    }
+
+    /// Template auto-applied to new flights (configured in Settings).
+    var defaultTemplate: FlightTemplate? {
+        guard let id = defaultTemplateID else { return nil }
+        return templates.first { $0.id == id }
+    }
+
+    func setDefaultTemplate(_ id: UUID?) {
+        defaultTemplateID = id
+        if let id {
+            UserDefaults.standard.set(id.uuidString, forKey: "defaultTemplateID")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "defaultTemplateID")
+        }
     }
 
     /// Normalize aircraft with legacy data (e.g. icaoCode="Airbus A320" → icao="A320", manufacturer="Airbus")
