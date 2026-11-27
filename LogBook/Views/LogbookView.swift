@@ -52,6 +52,7 @@ struct LogbookView: View {
                     selection = ids
                     confirmDelete = true
                 }
+                .disabled(showEditor)
             }
         } primaryAction: { ids in
             if let id = ids.first,
@@ -84,7 +85,7 @@ struct LogbookView: View {
                 .keyboardShortcut("n", modifiers: .command)
             }
             ToolbarItem(placement: .destructiveAction) {
-                if !selection.isEmpty {
+                if !selection.isEmpty && !showEditor {
                     Button(role: .destructive) {
                         confirmDelete = true
                     } label: {
@@ -94,7 +95,7 @@ struct LogbookView: View {
             }
         }
         .searchable(text: $searchText, prompt: "Search flights…")
-        .onDeleteCommand { if !selection.isEmpty { confirmDelete = true } }
+        .onDeleteCommand { if !selection.isEmpty && !showEditor { confirmDelete = true } }
         .confirmationDialog(
             "Delete \(selection.count) flight(s)?",
             isPresented: $confirmDelete,
@@ -299,6 +300,7 @@ struct LogbookView: View {
     // MARK: - Actions
 
     private func deleteSelected() {
+        guard !showEditor else { return }
         let toDelete = store.flights.filter { selection.contains($0.id) }
         selection = []
         for flight in toDelete {
