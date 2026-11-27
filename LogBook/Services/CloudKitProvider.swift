@@ -258,6 +258,8 @@ actor CloudKitProvider: SyncProvider {
         r["fstd_type"]             = f.fstdType as CKRecordValue
         r["fstd_time"]             = f.fstdTime as CKRecordValue
         r["remarks"]               = f.remarks as CKRecordValue
+        r["aircraft_category"]     = f.aircraftCategory?.rawValue as CKRecordValue?
+        r["crew_role"]             = f.crewRole?.rawValue as CKRecordValue?
         r["updated_at"]            = f.updatedAt as CKRecordValue
     }
 
@@ -287,6 +289,8 @@ actor CloudKitProvider: SyncProvider {
             fstdType: r["fstd_type"] as? String ?? "",
             fstdTime: r["fstd_time"] as? Double ?? 0,
             remarks: r["remarks"] as? String ?? "",
+            aircraftCategory: (r["aircraft_category"] as? String).flatMap(AircraftCategory.init(rawValue:)),
+            crewRole: (r["crew_role"] as? String).flatMap(CrewRole.init(rawValue:)),
             updatedAt: r["updated_at"] as? Date ?? Date()
         )
     }

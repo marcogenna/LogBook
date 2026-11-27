@@ -13,6 +13,7 @@ final class LocalStore {
     private let aircraftURL: URL
     private let pendingAircraftURL: URL  // IDs of aircraft not yet synced
     private let profileURL: URL
+    private let templatesURL: URL
 
     private init() {
         let support = FileManager.default.urls(
@@ -28,6 +29,20 @@ final class LocalStore {
         aircraftURL        = support.appendingPathComponent("aircraft.json")
         pendingAircraftURL = support.appendingPathComponent("pending_aircraft_sync.json")
         profileURL         = support.appendingPathComponent("pilot_profile.json")
+        templatesURL       = support.appendingPathComponent("flight_templates.json")
+    }
+
+    // MARK: - Flight Templates
+
+    /// Returns nil if no templates file exists yet (so the caller can seed defaults).
+    func loadTemplates() -> [FlightTemplate]? {
+        guard let data = try? Data(contentsOf: templatesURL) else { return nil }
+        return try? JSONDecoder.supabase.decode([FlightTemplate].self, from: data)
+    }
+
+    func saveTemplates(_ templates: [FlightTemplate]) {
+        guard let data = try? JSONEncoder.supabase.encode(templates) else { return }
+        try? data.write(to: templatesURL, options: .atomic)
     }
 
     // MARK: - Pilot Profile

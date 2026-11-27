@@ -29,6 +29,8 @@
 		A5000011 /* Enums.swift in Sources */             = {isa = PBXBuildFile; fileRef = A5000010; };
 		A5000013 /* PilotProfile.swift in Sources */      = {isa = PBXBuildFile; fileRef = A5000012; };
 		A5000015 /* PilotProfileView.swift in Sources */  = {isa = PBXBuildFile; fileRef = A5000014; };
+		A5000017 /* FlightTemplate.swift in Sources */    = {isa = PBXBuildFile; fileRef = A5000016; };
+		A5000019 /* TemplateManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5000018; };
 		A4000013 /* AircraftListView.swift in Sources */  = {isa = PBXBuildFile; fileRef = A4000012; };
 		A4000015 /* AircraftEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4000014; };
 		A4000017 /* AircraftLookupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4000016; };
@@ -61,6 +63,8 @@
 		A5000010 /* Enums.swift */                 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Enums.swift; sourceTree = "<group>"; };
 		A5000012 /* PilotProfile.swift */          = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PilotProfile.swift; sourceTree = "<group>"; };
 		A5000014 /* PilotProfileView.swift */      = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PilotProfileView.swift; sourceTree = "<group>"; };
+		A5000016 /* FlightTemplate.swift */        = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightTemplate.swift; sourceTree = "<group>"; };
+		A5000018 /* TemplateManagerView.swift */   = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateManagerView.swift; sourceTree = "<group>"; };
 		A4000012 /* AircraftListView.swift */      = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftListView.swift; sourceTree = "<group>"; };
 		A4000014 /* AircraftEditorView.swift */    = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftEditorView.swift; sourceTree = "<group>"; };
 		A4000016 /* AircraftLookupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AircraftLookupService.swift; sourceTree = "<group>"; };
@@ -127,6 +131,7 @@
 				A4000010 /* Aircraft.swift */,
 				A5000010 /* Enums.swift */,
 				A5000012 /* PilotProfile.swift */,
+				A5000016 /* FlightTemplate.swift */,
 				A1000016 /* FlightStore.swift */,
 			);
 			path = Models;
@@ -138,6 +143,7 @@
 				A1000018 /* LogbookView.swift */,
 				A100001A /* FlightEditorView.swift */,
 				A5000014 /* PilotProfileView.swift */,
+				A5000018 /* TemplateManagerView.swift */,
 				A4000012 /* AircraftListView.swift */,
 				A4000014 /* AircraftEditorView.swift */,
 				A100001C /* StatisticsView.swift */,
@@ -239,6 +245,8 @@
 				A5000011 /* Enums.swift */,
 				A5000013 /* PilotProfile.swift */,
 				A5000015 /* PilotProfileView.swift */,
+				A5000017 /* FlightTemplate.swift */,
+				A5000019 /* TemplateManagerView.swift */,
 				A1000019 /* LogbookView.swift */,
 				A100001B /* FlightEditorView.swift */,
 				A100001D /* StatisticsView.swift */,

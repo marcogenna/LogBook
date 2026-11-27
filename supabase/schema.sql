@@ -51,10 +51,18 @@ CREATE TABLE IF NOT EXISTS public.flights (
     -- Remarks
     remarks               TEXT            NOT NULL DEFAULT '',
 
+    -- Category & crew role (optional, added in v2)
+    aircraft_category     TEXT,
+    crew_role             TEXT,
+
     -- Metadata
     created_at            TIMESTAMPTZ     NOT NULL DEFAULT now(),
     updated_at            TIMESTAMPTZ     NOT NULL DEFAULT now()
 );
+
+-- Migration for existing installs (safe to run repeatedly):
+ALTER TABLE public.flights ADD COLUMN IF NOT EXISTS aircraft_category TEXT;
+ALTER TABLE public.flights ADD COLUMN IF NOT EXISTS crew_role TEXT;
 
 -- Indice per query per data
 CREATE INDEX IF NOT EXISTS idx_flights_date ON public.flights (date DESC);

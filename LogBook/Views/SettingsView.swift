@@ -4,6 +4,7 @@ struct SettingsView: View {
 
     @EnvironmentObject private var store: FlightStore
     @State private var showProfileEditor = false
+    @State private var showTemplateManager = false
 
     @State private var urlInput: String = ""
     @State private var anonKeyInput: String = ""
@@ -44,6 +45,23 @@ struct SettingsView: View {
                 } label: {
                     Label("Edit pilot & licences…", systemImage: "person.text.rectangle")
                 }
+            }
+
+            // MARK: Flight Templates
+            Section {
+                LabeledContent("Templates") {
+                    Text("\(store.templates.count)").foregroundStyle(.secondary)
+                }
+                Button {
+                    showTemplateManager = true
+                } label: {
+                    Label("Manage templates…", systemImage: "square.on.square")
+                }
+            } header: {
+                Text("Flight Templates")
+            } footer: {
+                Text("Pre-selected options (category, crew role, aircraft) applied to a new flight from the editor.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
 
             // MARK: Synchronization
@@ -198,6 +216,9 @@ struct SettingsView: View {
         .onAppear { loadCredentials() }
         .sheet(isPresented: $showProfileEditor) {
             PilotProfileView(profile: store.pilotProfile)
+        }
+        .sheet(isPresented: $showTemplateManager) {
+            TemplateManagerView(templates: store.templates)
         }
     }
 

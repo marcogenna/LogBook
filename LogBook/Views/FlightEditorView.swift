@@ -8,6 +8,7 @@ struct FlightEditorView: View {
     @State private var draft: Flight
     @State private var regSuggestions: [Aircraft] = []
     @State private var showSuggestions = false
+    @State private var appliedTemplateName: String?
     private let onSave: (Flight) -> Void
     private let isNew: Bool
 
@@ -20,6 +21,26 @@ struct FlightEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
+
+                // MARK: 0 – Template
+                if !store.templates.isEmpty {
+                    Section("Template") {
+                        Menu {
+                            ForEach(store.templates) { t in
+                                Button {
+                                    applyTemplate(t)
+                                } label: {
+                                    Text(t.menuLabel)
+                                }
+                            }
+                        } label: {
+                            Label(
+                                appliedTemplateName ?? "Apply a template",
+                                systemImage: "square.on.square"
+                            )
+                        }
+                    }
+                }
 
                 // MARK: 1 – Date & Route
                 Section("Date & Route") {
@@ -105,6 +126,16 @@ struct FlightEditorView: View {
                             .textCase(.uppercase)
                             .multilineTextAlignment(.trailing)
                     }
+                    LabeledContent("Category") {
+                        Picker("", selection: Binding(
+                            get: { draft.aircraftCategory ?? .aeroplane },
+                            set: { draft.aircraftCategory = $0 }
+                        )) {
+                            ForEach(AircraftCategory.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
                 }
 
                 // MARK: 3 – Time (Single/Multi/Total)
@@ -138,6 +169,20 @@ struct FlightEditorView: View {
 
                 // MARK: 7 – Pilot Function
                 Section("Pilot Function") {
+                    LabeledContent("Role") {
+                        Picker("", selection: Binding(
+                            get: { draft.crewRole },
+                            set: { newRole in
+                                draft.crewRole = newRole
+                                draft.applyRoleToFunctionTime()
+                            }
+                        )) {
+                            Text("—").tag(CrewRole?.none)
+                            ForEach(CrewRole.allCases) { Text($0.rawValue).tag(CrewRole?.some($0)) }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
                     HoursField(label: "PIC", value: $draft.picTime)
                     HoursField(label: "Co-Pilot (SIC)", value: $draft.coPilotTime)
                     HoursField(label: "Dual", value: $draft.dualTime)
@@ -162,6 +207,14 @@ struct FlightEditorView: View {
 
             }
             .formStyle(.grouped)
+            .onAppear {
+                if isNew && draft.picName.isEmpty {
+                    draft.picName = store.pilotProfile.defaultPICName
+                }
+            }
+            .onChange(of: draft.totalFlightTime) { _, _ in
+                if draft.crewRole != nil { draft.applyRoleToFunctionTime() }
+            }
             .navigationTitle(isNew ? "New Flight" : "Edit Flight")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -181,6 +234,17 @@ struct FlightEditorView: View {
 
     private var isValid: Bool {
         !draft.aircraftType.isEmpty && draft.totalFlightTime > 0
+    }
+
+    // MARK: - Templates
+
+    private func applyTemplate(_ t: FlightTemplate) {
+        draft.apply(t)
+        draft.applyRoleToFunctionTime()
+        if t.defaultIFR && draft.ifrTime == 0 && draft.totalFlightTime > 0 {
+            draft.ifrTime = draft.totalFlightTime
+        }
+        appliedTemplateName = t.name.isEmpty ? t.crewRole.short : t.name
     }
 
     // MARK: - Aircraft autocomplete

@@ -27,6 +27,8 @@ struct Flight: Identifiable, Codable {
     var fstdType: String
     var fstdTime: Double
     var remarks: String
+    var aircraftCategory: AircraftCategory?   // Aeroplane / Helicopter / …
+    var crewRole: CrewRole?                    // PIC / SIC / Dual / Instructor
     var updatedAt: Date
 
     // MARK: - CodingKeys (snake_case for Supabase/PostgREST)
@@ -56,6 +58,8 @@ struct Flight: Identifiable, Codable {
         case fstdType             = "fstd_type"
         case fstdTime             = "fstd_time"
         case remarks
+        case aircraftCategory     = "aircraft_category"
+        case crewRole             = "crew_role"
         case updatedAt            = "updated_at"
     }
 
@@ -84,6 +88,8 @@ struct Flight: Identifiable, Codable {
         fstdType: String = "",
         fstdTime: Double = 0,
         remarks: String = "",
+        aircraftCategory: AircraftCategory? = nil,
+        crewRole: CrewRole? = nil,
         updatedAt: Date = Date()
     ) {
         self.id = id
@@ -110,6 +116,8 @@ struct Flight: Identifiable, Codable {
         self.fstdType = fstdType
         self.fstdTime = fstdTime
         self.remarks = remarks
+        self.aircraftCategory = aircraftCategory
+        self.crewRole = crewRole
         self.updatedAt = updatedAt
     }
 }

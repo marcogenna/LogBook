@@ -15,6 +15,7 @@ final class FlightStore: ObservableObject {
     @Published var pendingCount: Int = 0
     @Published var syncBackend: SyncBackend
     @Published var pilotProfile: PilotProfile
+    @Published var templates: [FlightTemplate]
 
     // MARK: - Private
 
@@ -53,6 +54,14 @@ final class FlightStore: ObservableObject {
             }
             pilotProfile = p
             local.saveProfile(p)
+        }
+
+        // Flight templates: load, or seed defaults on first launch.
+        if let saved = local.loadTemplates() {
+            templates = saved
+        } else {
+            templates = FlightTemplate.defaults
+            local.saveTemplates(templates)
         }
 
         pendingCount = local.loadPendingIDs().count + local.loadPendingAircraftIDs().count
@@ -104,6 +113,13 @@ final class FlightStore: ObservableObject {
         updated.updatedAt = Date()
         pilotProfile = updated
         local.saveProfile(updated)
+    }
+
+    // MARK: - Flight templates
+
+    func saveTemplates(_ list: [FlightTemplate]) {
+        templates = list
+        local.saveTemplates(list)
     }
 
     /// Normalize aircraft with legacy data (e.g. icaoCode="Airbus A320" → icao="A320", manufacturer="Airbus")
