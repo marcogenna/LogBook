@@ -27,6 +27,7 @@ struct ContentView: View {
         NavigationSplitView {
             List(SidebarItem.allCases, selection: $selection) { item in
                 Label(item.rawValue, systemImage: item.icon)
+                    .fontWeight(.medium)
                     .tag(item)
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 180)
@@ -69,5 +70,11 @@ struct ContentView: View {
         } message: {
             Text(store.errorMessage ?? "")
         }
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(Color("FrameColor"), lineWidth: 4)
+                .allowsHitTesting(false)
+                .ignoresSafeArea()
+        )
     }
 }
