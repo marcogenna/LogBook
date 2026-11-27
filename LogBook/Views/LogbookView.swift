@@ -5,8 +5,8 @@ struct LogbookView: View {
     @EnvironmentObject private var store: FlightStore
     @State private var sortOrder = [KeyPathComparator(\Flight.date, order: .reverse)]
     @State private var selection: Set<Flight.ID> = []
-    @State private var showAddFlight = false
-    @State private var editingFlight: Flight?
+    @State private var editorDraft: Flight?
+    @State private var showEditor = false
     @State private var searchText = ""
     @State private var confirmDelete = false
 
@@ -45,7 +45,7 @@ struct LogbookView: View {
             if let id = ids.first,
                let flight = store.flights.first(where: { $0.id == id }) {
                 Button("Edit") {
-                    editingFlight = flight
+                    openEditor(flight)
                 }
                 Divider()
                 Button("Delete", role: .destructive) {
@@ -56,7 +56,7 @@ struct LogbookView: View {
         } primaryAction: { ids in
             if let id = ids.first,
                let flight = store.flights.first(where: { $0.id == id }) {
-                editingFlight = flight
+                openEditor(flight)
             }
         }
         .onChange(of: sortOrder) { _, newOrder in
@@ -77,7 +77,7 @@ struct LogbookView: View {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
                 Button {
-                    showAddFlight = true
+                    startNewFlight()
                 } label: {
                     Label("Add Flight", systemImage: "plus")
                 }
@@ -102,15 +102,22 @@ struct LogbookView: View {
         ) {
             Button("Delete", role: .destructive) { deleteSelected() }
         }
-        .sheet(isPresented: $showAddFlight) {
-            FlightEditorView(flight: Flight()) { saved in
-                Task { await store.save(saved) }
+        .inspector(isPresented: $showEditor) {
+            Group {
+                if let draft = editorDraft {
+                    FlightEditorView(
+                        flight: draft,
+                        onSave: { saved in Task { await store.save(saved) } },
+                        onClose: { closeEditor() }
+                    )
+                    .id(draft.id)
+                } else {
+                    ContentUnavailableView("No flight selected",
+                                           systemImage: "airplane",
+                                           description: Text("Press ⌘N to add a flight"))
+                }
             }
-        }
-        .sheet(item: $editingFlight) { flight in
-            FlightEditorView(flight: flight) { saved in
-                Task { await store.save(saved) }
-            }
+            .inspectorColumnWidth(min: 430, ideal: 480, max: 680)
         }
         .overlay {
             if store.flights.isEmpty && !store.isLoading {
@@ -270,6 +277,23 @@ struct LogbookView: View {
         TableColumn("Remarks", value: \Flight.remarks)
             .width(min: 100)
             .customizationID("remarks")
+    }
+
+    // MARK: - Editor (inspector, reused for add & edit)
+
+    private func startNewFlight() {
+        editorDraft = Flight()
+        showEditor = true
+    }
+
+    private func openEditor(_ flight: Flight) {
+        editorDraft = flight
+        showEditor = true
+    }
+
+    private func closeEditor() {
+        showEditor = false
+        editorDraft = nil
     }
 
     // MARK: - Actions

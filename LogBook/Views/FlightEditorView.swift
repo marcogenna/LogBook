@@ -2,7 +2,6 @@ import SwiftUI
 
 struct FlightEditorView: View {
 
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: FlightStore
 
     @State private var draft: Flight
@@ -10,16 +9,27 @@ struct FlightEditorView: View {
     @State private var showSuggestions = false
     @State private var applyIFRDefault = false
     private let onSave: (Flight) -> Void
+    private let onClose: () -> Void
     private let isNew: Bool
 
-    init(flight: Flight, onSave: @escaping (Flight) -> Void) {
+    init(flight: Flight, onSave: @escaping (Flight) -> Void, onClose: @escaping () -> Void) {
         _draft = State(initialValue: flight)
         self.onSave = onSave
+        self.onClose = onClose
         self.isNew = flight.aircraftType.isEmpty
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            HStack {
+                Text(isNew ? "New Flight" : "Edit Flight")
+                    .font(.headline)
+                Spacer()
+            }
+            .padding(.horizontal)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+
             Form {
 
                 // MARK: 1 – Date & Route
@@ -204,21 +214,22 @@ struct FlightEditorView: View {
                     draft.ifrTime = draft.totalFlightTime
                 }
             }
-            .navigationTitle(isNew ? "New Flight" : "Edit Flight")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+            Divider()
+
+            HStack {
+                Button("Cancel") { onClose() }
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Button(isNew ? "Add Flight" : "Save") {
+                    onSave(draft)
+                    onClose()
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave(draft)
-                        dismiss()
-                    }
-                    .disabled(!isValid)
-                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!isValid)
             }
+            .padding(12)
         }
-        .frame(minWidth: 520, minHeight: 700)
     }
 
     private var isValid: Bool {
