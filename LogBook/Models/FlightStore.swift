@@ -14,6 +14,7 @@ final class FlightStore: ObservableObject {
     @Published var lastSyncDate: Date? = nil
     @Published var pendingCount: Int = 0
     @Published var syncBackend: SyncBackend
+    @Published var pilotProfile: PilotProfile
 
     // MARK: - Private
 
@@ -37,6 +38,22 @@ final class FlightStore: ObservableObject {
         }
         syncBackend = backend
         remote = Self.makeProvider(backend)
+
+        // Pilot profile: load, or migrate once from the legacy AppStorage keys.
+        if let saved = local.loadProfile() {
+            pilotProfile = saved
+        } else {
+            var p = PilotProfile()
+            let d = UserDefaults.standard
+            p.name = d.string(forKey: "pilotName") ?? ""
+            p.defaultPICName = d.string(forKey: "defaultPICName") ?? ""
+            let legacyNumber = d.string(forKey: "pilotLicense") ?? ""
+            if !legacyNumber.isEmpty {
+                p.licenses = [PilotLicense(number: legacyNumber)]
+            }
+            pilotProfile = p
+            local.saveProfile(p)
+        }
 
         pendingCount = local.loadPendingIDs().count + local.loadPendingAircraftIDs().count
 
@@ -78,6 +95,15 @@ final class FlightStore: ObservableObject {
 
     private func totalPending() -> Int {
         local.loadPendingIDs().count + local.loadPendingAircraftIDs().count
+    }
+
+    // MARK: - Pilot profile
+
+    func savePilotProfile(_ profile: PilotProfile) {
+        var updated = profile
+        updated.updatedAt = Date()
+        pilotProfile = updated
+        local.saveProfile(updated)
     }
 
     /// Normalize aircraft with legacy data (e.g. icaoCode="Airbus A320" → icao="A320", manufacturer="Airbus")

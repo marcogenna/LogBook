@@ -3,9 +3,7 @@ import SwiftUI
 struct SettingsView: View {
 
     @EnvironmentObject private var store: FlightStore
-    @AppStorage("pilotName")      private var pilotName = ""
-    @AppStorage("pilotLicense")   private var pilotLicense = ""
-    @AppStorage("defaultPICName") private var defaultPICName = ""
+    @State private var showProfileEditor = false
 
     @State private var urlInput: String = ""
     @State private var anonKeyInput: String = ""
@@ -24,9 +22,28 @@ struct SettingsView: View {
 
             // MARK: Pilot
             Section("Pilot") {
-                FieldRow(label: "Name", placeholder: "John Smith", text: $pilotName)
-                FieldRow(label: "License Number", placeholder: "ITA.ATPL.12345", text: $pilotLicense)
-                FieldRow(label: "Default PIC", placeholder: "PIC name", text: $defaultPICName)
+                LabeledContent("Name") {
+                    Text(store.pilotProfile.name.isEmpty ? "—" : store.pilotProfile.name)
+                        .foregroundStyle(store.pilotProfile.name.isEmpty ? .secondary : .primary)
+                }
+                LabeledContent("Licence") {
+                    Text(store.pilotProfile.summary).foregroundStyle(.secondary)
+                }
+                if !store.pilotProfile.ratings.isEmpty {
+                    LabeledContent("Ratings") {
+                        Text(store.pilotProfile.ratings.map(\.name).filter { !$0.isEmpty }.joined(separator: ", "))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                if let m = store.pilotProfile.medicalValidUntil {
+                    LabeledContent("Medical") { ExpiryBadge(date: m) }
+                }
+                Button {
+                    showProfileEditor = true
+                } label: {
+                    Label("Edit pilot & licences…", systemImage: "person.text.rectangle")
+                }
             }
 
             // MARK: Synchronization
@@ -179,6 +196,9 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .frame(minWidth: 500)
         .onAppear { loadCredentials() }
+        .sheet(isPresented: $showProfileEditor) {
+            PilotProfileView(profile: store.pilotProfile)
+        }
     }
 
     // MARK: - Helpers

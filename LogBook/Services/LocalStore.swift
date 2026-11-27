@@ -12,6 +12,7 @@ final class LocalStore {
     private let pendingURL: URL          // IDs of flights not yet synced
     private let aircraftURL: URL
     private let pendingAircraftURL: URL  // IDs of aircraft not yet synced
+    private let profileURL: URL
 
     private init() {
         let support = FileManager.default.urls(
@@ -26,6 +27,20 @@ final class LocalStore {
         pendingURL         = support.appendingPathComponent("pending_sync.json")
         aircraftURL        = support.appendingPathComponent("aircraft.json")
         pendingAircraftURL = support.appendingPathComponent("pending_aircraft_sync.json")
+        profileURL         = support.appendingPathComponent("pilot_profile.json")
+    }
+
+    // MARK: - Pilot Profile
+
+    /// Returns nil if no profile has been saved yet (so the caller can migrate legacy settings).
+    func loadProfile() -> PilotProfile? {
+        guard let data = try? Data(contentsOf: profileURL) else { return nil }
+        return try? JSONDecoder.supabase.decode(PilotProfile.self, from: data)
+    }
+
+    func saveProfile(_ profile: PilotProfile) {
+        guard let data = try? JSONEncoder.supabase.encode(profile) else { return }
+        try? data.write(to: profileURL, options: .atomic)
     }
 
     // MARK: - Flights
