@@ -9,24 +9,28 @@ struct ImportView: View {
     @State private var phase: Phase = .pick
     @State private var preview: [Flight] = []
 
+    // CSV mapping state
+    @State private var parseResult: CSVParseResult?
+    @State private var mapping: [FlightField: Int] = [:]
+    @State private var rowErrors: [CSVRowError] = []
+    @State private var showErrors = false
+
     private enum Phase {
-        case pick, preview, importing, done(Int), failed(String)
+        case pick, map, preview, importing, done(Int), failed(String)
     }
+
+    private static let csvExtensions = ["csv", "tsv", "txt"]
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 switch phase {
-                case .pick:
-                    pickView
-                case .preview:
-                    previewView
-                case .importing:
-                    progressView
-                case .done(let count):
-                    doneView(count: count)
-                case .failed(let msg):
-                    failedView(msg)
+                case .pick:            pickView
+                case .map:             mapView
+                case .preview:         previewView
+                case .importing:       progressView
+                case .done(let count): doneView(count: count)
+                case .failed(let msg): failedView(msg)
                 }
             }
             .navigationTitle("Import Logbook")
@@ -34,17 +38,23 @@ struct ImportView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                 }
+                if case .map = phase {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Continue") { buildFromMapping() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!requiredMapped)
+                    }
+                }
                 if case .preview = phase {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Import \(preview.count) flights") {
-                            doImport()
-                        }
-                        .buttonStyle(.borderedProminent)
+                        Button("Import \(preview.count) flights") { doImport() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(preview.isEmpty)
                     }
                 }
             }
         }
-        .frame(minWidth: 640, minHeight: 460)
+        .frame(minWidth: 680, minHeight: 520)
     }
 
     // MARK: - Pick
@@ -58,7 +68,7 @@ struct ImportView: View {
             VStack(spacing: 8) {
                 Text("Select a file to import")
                     .font(.title2.bold())
-                Text("Supports PilotLog (.db / .json), LogTen Pro,\nand any SQLite database with flight data.")
+                Text("CSV (any airline/app export, with column mapping),\nPilotLog (.db / .json), LogTen Pro, or any SQLite database.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
             }
@@ -71,39 +81,133 @@ struct ImportView: View {
         .padding(40)
     }
 
-    // MARK: - Preview
+    // MARK: - Map (CSV only)
 
-    private var previewView: some View {
+    private var mapView: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Label("\(preview.count) flights found", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                Label("Map CSV columns", systemImage: "arrow.left.arrow.right")
                     .font(.headline)
                 Spacer()
-                Text("Preview (first 5 rows)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("\(parseResult?.headers.count ?? 0) columns · \(parseResult?.rows.count ?? 0) rows")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             .padding()
 
             Divider()
 
-            // Simple list (avoids Table for reliability)
+            Form {
+                Section {
+                    ForEach(FlightField.allCases) { field in
+                        Picker(selection: bindingFor(field)) {
+                            Text("— Not mapped —").tag(-1)
+                            ForEach((parseResult?.headers ?? []).indices, id: \.self) { i in
+                                Text(parseResult?.headers[i] ?? "").tag(i)
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(field.label)
+                                if field.isRequired {
+                                    Text("*").foregroundStyle(.red)
+                                }
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Fields marked * are required. Unmapped fields are left empty.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+
+    private func bindingFor(_ field: FlightField) -> Binding<Int> {
+        Binding(
+            get: { mapping[field] ?? -1 },
+            set: { newValue in
+                if newValue < 0 { mapping.removeValue(forKey: field) }
+                else { mapping[field] = newValue }
+            }
+        )
+    }
+
+    private var requiredMapped: Bool {
+        [FlightField.date, .aircraftType, .totalFlightTime].allSatisfy { mapping[$0] != nil }
+    }
+
+    // MARK: - Preview
+
+    private var previewView: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Label("\(preview.count) valid", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .font(.headline)
+                if !rowErrors.isEmpty {
+                    Button {
+                        showErrors.toggle()
+                    } label: {
+                        Label("\(rowErrors.count) skipped", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+                Text("Preview (first 5 rows)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding()
+
+            Divider()
+
+            if showErrors && !rowErrors.isEmpty {
+                errorList
+                Divider()
+            }
+
             VStack(spacing: 0) {
                 previewHeader
                 ForEach(Array(preview.prefix(5))) { flight in
                     previewRow(flight)
                 }
+                if preview.isEmpty {
+                    Text("No valid rows to import.")
+                        .foregroundStyle(.secondary)
+                        .padding()
+                }
             }
             .padding(.horizontal)
 
-            Divider()
+            Spacer()
 
-            Text("Imported flights will be saved locally and synced to Supabase when available.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text("Imported flights are saved locally and synced to your backend when available.")
+                .font(.caption).foregroundStyle(.secondary)
                 .padding()
         }
+    }
+
+    private var errorList: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(rowErrors) { err in
+                    HStack(alignment: .top, spacing: 6) {
+                        Text("Row \(err.row)")
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 60, alignment: .leading)
+                        Text(err.message)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .frame(maxHeight: 140)
+        .background(Color.orange.opacity(0.06))
     }
 
     private var previewHeader: some View {
@@ -113,7 +217,7 @@ struct ImportView: View {
             Text("Type").frame(width: 80, alignment: .leading)
             Text("Reg.").frame(width: 80, alignment: .leading)
             Text("Total").frame(width: 60, alignment: .trailing)
-            Text("PIC").frame(width: 60, alignment: .trailing)
+            Text("PIC").frame(width: 80, alignment: .leading)
             Spacer()
         }
         .font(.caption.bold())
@@ -129,8 +233,7 @@ struct ImportView: View {
             Text(f.aircraftRegistration).frame(width: 80, alignment: .leading)
             Text(f.totalFlightTime > 0 ? f.totalFlightTime.hoursMinutes : "—")
                 .frame(width: 60, alignment: .trailing)
-            Text(f.picTime > 0 ? f.picTime.hoursMinutes : "—")
-                .frame(width: 60, alignment: .trailing)
+            Text(f.picName).frame(width: 80, alignment: .leading)
             Spacer()
         }
         .font(.system(.caption, design: .monospaced))
@@ -141,13 +244,10 @@ struct ImportView: View {
 
     private var progressView: some View {
         VStack(spacing: 16) {
-            ProgressView()
-                .controlSize(.large)
-            Text(preview.isEmpty ? "Reading file…" : "Importing…")
-                .font(.headline)
+            ProgressView().controlSize(.large)
+            Text("Working…").font(.headline)
             Text("This may take a few seconds.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(40)
@@ -156,14 +256,10 @@ struct ImportView: View {
     private func doneView(count: Int) -> some View {
         VStack(spacing: 20) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.green)
-            Text("\(count) flights imported")
-                .font(.title2.bold())
-            Text("Available in the Logbook.")
-                .foregroundStyle(.secondary)
-            Button("Close") { dismiss() }
-                .buttonStyle(.borderedProminent)
+                .font(.system(size: 64)).foregroundStyle(.green)
+            Text("\(count) flights imported").font(.title2.bold())
+            Text("Available in the Logbook.").foregroundStyle(.secondary)
+            Button("Close") { dismiss() }.buttonStyle(.borderedProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(40)
@@ -172,56 +268,67 @@ struct ImportView: View {
     private func failedView(_ msg: String) -> some View {
         VStack(spacing: 20) {
             Image(systemName: "xmark.circle.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.red)
-            Text("Import failed")
-                .font(.title2.bold())
+                .font(.system(size: 64)).foregroundStyle(.red)
+            Text("Import failed").font(.title2.bold())
             Text(msg)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .font(.callout)
                 .textSelection(.enabled)
-            Button("Retry") { phase = .pick }
-                .buttonStyle(.borderedProminent)
+            Button("Retry") { phase = .pick }.buttonStyle(.borderedProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(40)
     }
 
-    // MARK: - NSOpenPanel (bypass SwiftUI fileImporter issues)
+    // MARK: - File handling
 
     private func openFile() {
         let panel = NSOpenPanel()
         panel.title = "Select logbook to import"
-        panel.allowedContentTypes = [.data]
+        panel.allowedContentTypes = [.commaSeparatedText, .data, .text]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.treatsFilePackagesAsDirectories = false
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
+        let ext = url.pathExtension.lowercased()
         phase = .importing
 
-        // Copy to sandbox temp, then parse in background
         Task {
             do {
                 let tempDir  = FileManager.default.temporaryDirectory
-                let tempFile = tempDir.appendingPathComponent(
-                    "import_\(UUID().uuidString).\(url.pathExtension)"
-                )
+                let tempFile = tempDir.appendingPathComponent("import_\(UUID().uuidString).\(ext.isEmpty ? "dat" : ext)")
                 try FileManager.default.copyItem(at: url, to: tempFile)
                 defer { try? FileManager.default.removeItem(at: tempFile) }
 
-                let flights = try await Task.detached(priority: .userInitiated) {
-                    try SQLiteImporter.importFlights(from: tempFile)
-                }.value
-
-                preview = flights
-                phase   = .preview
+                if Self.csvExtensions.contains(ext) {
+                    let result = try CSVImporter.parse(contentsOf: tempFile)
+                    parseResult = result
+                    mapping = CSVImporter.autoMap(headers: result.headers)
+                    phase = .map
+                } else {
+                    let flights = try await Task.detached(priority: .userInitiated) {
+                        try SQLiteImporter.importFlights(from: tempFile)
+                    }.value
+                    preview = flights
+                    rowErrors = []
+                    phase = .preview
+                }
             } catch {
                 phase = .failed(error.localizedDescription)
             }
         }
+    }
+
+    private func buildFromMapping() {
+        guard let result = parseResult else { return }
+        let built = CSVImporter.buildFlights(rows: result.rows, mapping: mapping)
+        preview = built.flights
+        rowErrors = built.errors
+        showErrors = false
+        phase = .preview
     }
 
     private func doImport() {

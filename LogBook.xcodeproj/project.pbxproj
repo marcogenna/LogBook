@@ -19,6 +19,7 @@
 		A2000011 /* SyncProvider.swift in Sources */      = {isa = PBXBuildFile; fileRef = A2000010; };
 		A2000013 /* SupabaseProvider.swift in Sources */  = {isa = PBXBuildFile; fileRef = A2000012; };
 		A2000031 /* CloudKitProvider.swift in Sources */  = {isa = PBXBuildFile; fileRef = A2000030; };
+		A5000021 /* CSVImporter.swift in Sources */       = {isa = PBXBuildFile; fileRef = A5000020; };
 		A2000015 /* KeychainHelper.swift in Sources */    = {isa = PBXBuildFile; fileRef = A2000014; };
 		A2000017 /* LocalStore.swift in Sources */        = {isa = PBXBuildFile; fileRef = A2000016; };
 		A2000019 /* SQLiteImporter.swift in Sources */    = {isa = PBXBuildFile; fileRef = A2000018; };
@@ -54,6 +55,7 @@
 		A2000010 /* SyncProvider.swift */      = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncProvider.swift; sourceTree = "<group>"; };
 		A2000012 /* SupabaseProvider.swift */  = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseProvider.swift; sourceTree = "<group>"; };
 		A2000030 /* CloudKitProvider.swift */  = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudKitProvider.swift; sourceTree = "<group>"; };
+		A5000020 /* CSVImporter.swift */       = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CSVImporter.swift; sourceTree = "<group>"; };
 		A2000014 /* KeychainHelper.swift */    = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
 		A2000016 /* LocalStore.swift */        = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStore.swift; sourceTree = "<group>"; };
 		A2000018 /* SQLiteImporter.swift */    = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteImporter.swift; sourceTree = "<group>"; };
@@ -159,6 +161,7 @@
 				A2000010 /* SyncProvider.swift */,
 				A2000012 /* SupabaseProvider.swift */,
 				A2000030 /* CloudKitProvider.swift */,
+				A5000020 /* CSVImporter.swift */,
 				A2000014 /* KeychainHelper.swift */,
 				A2000016 /* LocalStore.swift */,
 				A2000018 /* SQLiteImporter.swift */,
@@ -255,6 +258,7 @@
 				A2000011 /* SyncProvider.swift */,
 				A2000013 /* SupabaseProvider.swift */,
 				A2000031 /* CloudKitProvider.swift */,
+				A5000021 /* CSVImporter.swift */,
 				A2000015 /* KeychainHelper.swift */,
 				A2000017 /* LocalStore.swift */,
 				A2000019 /* SQLiteImporter.swift */,
