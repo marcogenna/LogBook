@@ -1,0 +1,23 @@
+[
+  {
+    "id": "myflightbook-csv",
+    "airline": "myFlightbook",
+    "source": "CSV export",
+    "headerMatch": ["Tail Number", "Total Flight Time"],
+    "mapping": {
+      "date": "Date",
+      "aircraftRegistration": "Tail Number",
+      "aircraftType": "Model",
+      "totalFlightTime": "Total Flight Time",
+      "picTime": "PIC",
+      "coPilotTime": "SIC",
+      "dualTime": "Dual Received",
+      "nightTime": "Night",
+      "ifrTime": "IMC",
+      "dayLandings": "FS Day Landings",
+      "nightLandings": "FS Night Landings",
+      "remarks": "Comments"
+    },
+    "notes": "Best-effort subset of the myFlightbook CSV export. Community-maintained — please correct header names via a PR if your export differs."
+  }
+]

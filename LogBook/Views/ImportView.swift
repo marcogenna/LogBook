@@ -14,12 +14,12 @@ struct ImportView: View {
     @State private var mapping: [FlightField: Int] = [:]
     @State private var rowErrors: [CSVRowError] = []
     @State private var showErrors = false
+    @State private var selectedPresetID: String?
+    @State private var autoDetectedPreset: MappingPreset?
 
     private enum Phase {
         case pick, map, preview, importing, done(Int), failed(String)
     }
-
-    private static let csvExtensions = ["csv", "tsv", "txt"]
 
     var body: some View {
         NavigationStack {
@@ -97,6 +97,31 @@ struct ImportView: View {
             Divider()
 
             Form {
+                if !MappingPresetStore.presets.isEmpty {
+                    Section {
+                        Picker("Known format", selection: Binding(
+                            get: { selectedPresetID },
+                            set: { applyPreset(id: $0) }
+                        )) {
+                            Text("Custom").tag(String?.none)
+                            ForEach(MappingPresetStore.presets) { p in
+                                Text(p.displayName).tag(String?.some(p.id))
+                            }
+                        }
+                    } header: {
+                        Text("Format")
+                    } footer: {
+                        if let p = autoDetectedPreset, selectedPresetID == p.id {
+                            Label("Detected \(p.displayName) — mapping filled automatically.",
+                                  systemImage: "checkmark.seal.fill")
+                                .font(.caption).foregroundStyle(.green)
+                        } else {
+                            Text("Pick a known export to auto-fill the mapping, or map columns manually below.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
                 Section {
                     ForEach(FlightField.allCases) { field in
                         Picker(selection: bindingFor(field)) {
@@ -303,22 +328,46 @@ struct ImportView: View {
                 try FileManager.default.copyItem(at: url, to: tempFile)
                 defer { try? FileManager.default.removeItem(at: tempFile) }
 
-                if Self.csvExtensions.contains(ext) {
-                    let result = try CSVImporter.parse(contentsOf: tempFile)
-                    parseResult = result
-                    mapping = CSVImporter.autoMap(headers: result.headers)
-                    phase = .map
-                } else {
-                    let flights = try await Task.detached(priority: .userInitiated) {
-                        try SQLiteImporter.importFlights(from: tempFile)
-                    }.value
+                guard let srcType = ImportRegistry.source(for: tempFile) else {
+                    phase = .failed("Unsupported file type: .\(ext)")
+                    return
+                }
+
+                let outcome = try await Task.detached(priority: .userInitiated) {
+                    try srcType.load(url: tempFile)
+                }.value
+
+                switch outcome {
+                case .flights(let flights):
                     preview = flights
                     rowErrors = []
                     phase = .preview
+                case .needsMapping(let result):
+                    parseResult = result
+                    if let preset = MappingPresetStore.autoMatch(headers: result.headers) {
+                        autoDetectedPreset = preset
+                        selectedPresetID = preset.id
+                        mapping = preset.resolve(headers: result.headers)
+                    } else {
+                        autoDetectedPreset = nil
+                        selectedPresetID = nil
+                        mapping = CSVImporter.autoMap(headers: result.headers)
+                    }
+                    phase = .map
                 }
             } catch {
                 phase = .failed(error.localizedDescription)
             }
+        }
+    }
+
+    private func applyPreset(id: String?) {
+        selectedPresetID = id
+        guard let result = parseResult else { return }
+        if let id, let preset = MappingPresetStore.preset(id: id) {
+            mapping = preset.resolve(headers: result.headers)
+        } else {
+            mapping = CSVImporter.autoMap(headers: result.headers)
         }
     }
 

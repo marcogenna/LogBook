@@ -1,0 +1,42 @@
+name: ✈️ Airline / app import format
+description: Request (or help add) import support for your airline's or app's logbook export.
+title: "[Import] <airline or app name>"
+labels: ["import-format", "good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help LogBook import your airline's roster or your app's logbook export.
+        **Do not paste real personal flight data** — only column names and fully
+        anonymized samples. See the guide: `docs/adding-airline-formats.md`.
+  - type: input
+    id: airline
+    attributes:
+      label: Airline or app
+      placeholder: e.g. Ryanair, Lufthansa, ForeFlight, LogTen Pro
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Export source / name
+      placeholder: e.g. CrewDock CSV, roster export, app CSV
+  - type: textarea
+    id: headers
+    attributes:
+      label: Header row (anonymized)
+      description: Paste ONLY the first line of the file — the column names.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: One sample row (optional, fully anonymized)
+      description: Replace names, registrations and places with fake values. Helps us read the date/time format.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      placeholder: Delimiter (comma / semicolon / tab), date format (dd/MM/yyyy?), anything unusual.

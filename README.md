@@ -116,20 +116,23 @@ Feature ideas captured for future implementation:
 - [ ] **Duty units calculation** — In addition to flight hours, compute units: 1 flight hour = 1 unit, 1 landing = 1 unit
 - [ ] **Flight number lookup** — Look up a flight by its number via Flightradar24 or a similar service to auto-fill route/times
 - [ ] **Flightradar subscription support** — Use a Flightradar24 subscription/API for richer flight data
-- [ ] **CSV import for airlines** — Import from the CSV export formats of various airlines
+- [x] **CSV import for airlines** — Import any CSV export with column mapping + data-driven [airline presets](docs/adding-airline-formats.md)
 - [ ] **Airline configuration** — Configure the operator/airline (defaults, formats, callsign)
 - [ ] **Pilot role configuration** — Configure pilot role per flight: Captain (CPT), First Officer (F/O), Solo, Dual, Instructor
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Make your changes
-4. Run the build to verify (Cmd+B)
-5. Commit and push (`git push origin feature/my-feature`)
-6. Open a Pull Request
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for setup and architecture. Two easy ways to help:
 
-Please follow the existing code style and patterns (SwiftUI, MVVM with ObservableObject, offline-first).
+- **Add your airline's import format** — no code: add one JSON preset so LogBook
+  auto-detects and maps your roster/app CSV export. Guide:
+  [docs/adding-airline-formats.md](docs/adding-airline-formats.md). Only have a
+  sample? Open an [airline format request](../../issues/new?template=airline_format_request.yml).
+- **Add a new import source** — implement the `ImportSource` protocol for a new
+  file type and register it.
+
+General flow: fork → feature branch → make changes → build (⌘B) → PR. Follow the
+existing patterns (SwiftUI, MVVM with `ObservableObject`, offline-first).
 
 ## License
 

@@ -22,6 +22,9 @@
 		A5000021 /* CSVImporter.swift in Sources */       = {isa = PBXBuildFile; fileRef = A5000020; };
 		A5000023 /* PDFExporter.swift in Sources */       = {isa = PBXBuildFile; fileRef = A5000022; };
 		A5000025 /* ExportView.swift in Sources */        = {isa = PBXBuildFile; fileRef = A5000024; };
+		A5000031 /* ImportSource.swift in Sources */      = {isa = PBXBuildFile; fileRef = A5000030; };
+		A5000033 /* MappingPreset.swift in Sources */     = {isa = PBXBuildFile; fileRef = A5000032; };
+		A5000035 /* mapping_presets.json in Resources */  = {isa = PBXBuildFile; fileRef = A5000034; };
 		A2000015 /* KeychainHelper.swift in Sources */    = {isa = PBXBuildFile; fileRef = A2000014; };
 		A2000017 /* LocalStore.swift in Sources */        = {isa = PBXBuildFile; fileRef = A2000016; };
 		A2000019 /* SQLiteImporter.swift in Sources */    = {isa = PBXBuildFile; fileRef = A2000018; };
@@ -60,6 +63,9 @@
 		A5000020 /* CSVImporter.swift */       = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CSVImporter.swift; sourceTree = "<group>"; };
 		A5000022 /* PDFExporter.swift */       = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFExporter.swift; sourceTree = "<group>"; };
 		A5000024 /* ExportView.swift */        = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportView.swift; sourceTree = "<group>"; };
+		A5000030 /* ImportSource.swift */      = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSource.swift; sourceTree = "<group>"; };
+		A5000032 /* MappingPreset.swift */     = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MappingPreset.swift; sourceTree = "<group>"; };
+		A5000034 /* mapping_presets.json */    = {isa = PBXFileReference; lastKnownFileType = text.json; path = mapping_presets.json; sourceTree = "<group>"; };
 		A2000014 /* KeychainHelper.swift */    = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
 		A2000016 /* LocalStore.swift */        = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStore.swift; sourceTree = "<group>"; };
 		A2000018 /* SQLiteImporter.swift */    = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteImporter.swift; sourceTree = "<group>"; };
@@ -126,6 +132,7 @@
 			isa = PBXGroup;
 			children = (
 				A4000018 /* icao_types.json */,
+				A5000034 /* mapping_presets.json */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -168,6 +175,8 @@
 				A2000030 /* CloudKitProvider.swift */,
 				A5000020 /* CSVImporter.swift */,
 				A5000022 /* PDFExporter.swift */,
+				A5000030 /* ImportSource.swift */,
+				A5000032 /* MappingPreset.swift */,
 				A2000014 /* KeychainHelper.swift */,
 				A2000016 /* LocalStore.swift */,
 				A2000018 /* SQLiteImporter.swift */,
@@ -237,6 +246,7 @@
 			files = (
 				A1000021 /* Assets.xcassets in Resources */,
 				A4000019 /* icao_types.json in Resources */,
+				A5000035 /* mapping_presets.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -267,6 +277,8 @@
 				A5000021 /* CSVImporter.swift */,
 				A5000023 /* PDFExporter.swift */,
 				A5000025 /* ExportView.swift */,
+				A5000031 /* ImportSource.swift */,
+				A5000033 /* MappingPreset.swift */,
 				A2000015 /* KeychainHelper.swift */,
 				A2000017 /* LocalStore.swift */,
 				A2000019 /* SQLiteImporter.swift */,
